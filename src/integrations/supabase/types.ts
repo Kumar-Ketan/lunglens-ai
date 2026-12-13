@@ -37,6 +37,7 @@ export type Database = {
           status: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           amount_paise: number
           concern?: string | null
@@ -115,6 +116,7 @@ export type Database = {
           tb_probability: number
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           ai_error?: string | null
           ai_findings?: Json | null
