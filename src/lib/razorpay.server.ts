@@ -16,7 +16,10 @@ export function razorpayEnv() {
   return { lovableKey, connectionKey, keyId, live: keyId.startsWith("rzp_live_") };
 }
 
-export async function razorpayRequest<T>(path: string, init: { method?: string; body?: unknown } = {}): Promise<T> {
+export async function razorpayRequest<T>(
+  path: string,
+  init: { method?: string; body?: unknown } = {},
+): Promise<T> {
   const { lovableKey, connectionKey } = razorpayEnv();
   const response = await fetch(`${GATEWAY_URL}/${path}`, {
     method: init.method ?? "GET",
@@ -44,7 +47,7 @@ export async function razorpayRequest<T>(path: string, init: { method?: string; 
 export type RazorpayOrder = {
   id: string;
   amount: number;
-  amount_paid: number;
+  amount_paid: number | null;
   currency: string;
   status: "created" | "attempted" | "paid";
 };
@@ -69,6 +72,13 @@ export async function verifyAndConfirmConsultation(booking: Consultation): Promi
   if (!booking.razorpay_order_id) return booking;
 
   const rzpOrder = await razorpayRequest<RazorpayOrder>(`orders/${booking.razorpay_order_id}`);
+  if (
+    rzpOrder.id !== booking.razorpay_order_id ||
+    rzpOrder.amount !== booking.amount_paise ||
+    rzpOrder.currency !== booking.currency
+  ) {
+    throw new Error("Razorpay order does not match this booking. Payment was not confirmed.");
+  }
   let paymentId: string | null = null;
   let paymentMethod: string | null = null;
   let paid = rzpOrder.status === "paid" && rzpOrder.amount_paid === booking.amount_paise;
@@ -77,18 +87,32 @@ export async function verifyAndConfirmConsultation(booking: Consultation): Promi
     const payments = await razorpayRequest<{ items: RazorpayPayment[] }>(
       `orders/${booking.razorpay_order_id}/payments`,
     );
-    const captured = payments.items.find((p) => p.status === "captured");
+    const captured = payments.items.find(
+      (p) =>
+        p.status === "captured" &&
+        p.amount === booking.amount_paise &&
+        p.currency === booking.currency,
+    );
     if (captured) {
       paymentId = captured.id;
       paymentMethod = captured.method ?? null;
     } else if (!paid) {
-      const authorized = payments.items.find((p) => p.status === "authorized");
+      const authorized = payments.items.find(
+        (p) =>
+          p.status === "authorized" &&
+          p.amount === booking.amount_paise &&
+          p.currency === booking.currency,
+      );
       if (authorized) {
         const cap = await razorpayRequest<RazorpayPayment>(`payments/${authorized.id}/capture`, {
           method: "POST",
           body: { amount: booking.amount_paise, currency: booking.currency },
         });
-        if (cap.status === "captured" && cap.amount === booking.amount_paise) {
+        if (
+          cap.status === "captured" &&
+          cap.amount === booking.amount_paise &&
+          cap.currency === booking.currency
+        ) {
           paid = true;
           paymentId = cap.id;
           paymentMethod = cap.method ?? null;
@@ -123,6 +147,10 @@ export async function verifyAndConfirmConsultation(booking: Consultation): Promi
   if (updated) return updated;
 
   // Concurrent webhook + client confirmation: return the already-updated row.
-  const { data: latest } = await supabaseAdmin.from("consultations").select("*").eq("id", booking.id).maybeSingle();
+  const { data: latest } = await supabaseAdmin
+    .from("consultations")
+    .select("*")
+    .eq("id", booking.id)
+    .maybeSingle();
   return latest ?? booking;
 }

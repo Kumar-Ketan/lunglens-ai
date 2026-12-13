@@ -236,6 +236,9 @@ function PaymentPanel({ booking }: { booking: Consultation }) {
                 ? "Checking payment…"
                 : `Pay ${formatInr(booking.amount_paise)} with Razorpay`}
           </Button>
+          <Button variant="glass" onClick={() => void checkPayment()} disabled={busy !== null}>
+            Check payment status
+          </Button>
         </div>
 
         <p className="mx-auto mt-6 flex max-w-sm items-start gap-2 text-left text-xs text-muted-foreground">

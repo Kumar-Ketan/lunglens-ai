@@ -234,7 +234,7 @@ function ScanResult() {
           <div className="panel p-6">
             <div className="flex items-center gap-2">
               <Brain className="size-4 text-primary" aria-hidden="true" />
-              <p className="kicker text-muted-foreground">2 · AI second opinion</p>
+              <p className="kicker text-muted-foreground">2 · Independent AI second opinion</p>
             </div>
 
             {scan.ai_status === "done" && !aiBusy ? (
@@ -246,7 +246,7 @@ function ScanResult() {
                   <ProbabilityBar label="Tuberculosis" value={scan.ai_tb} kind="tb" />
                 </div>
                 <p className="mt-3 text-xs text-muted-foreground">
-                  Image quality: {scan.ai_image_quality ?? "—"} · Likelihoods are independent and need not add up to 100%.
+                  Independent from ResNet18; research use only. Image quality: {scan.ai_image_quality ?? "—"} · Likelihoods are independent and need not add up to 100%.
                 </p>
               </>
             ) : scan.ai_status === "failed" && !aiBusy ? (

@@ -104,7 +104,7 @@ export async function downloadScanReport(scan: Scan, imageUrl?: string, heatmapU
   // AI
   doc.setFont("helvetica", "bold");
   doc.setFontSize(11);
-  doc.text("2. AI second opinion", M, y);
+  doc.text("2. Independent AI second opinion", M, y);
   y += 6;
   doc.setFontSize(9);
   doc.setFont("helvetica", "normal");

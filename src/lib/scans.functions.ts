@@ -15,18 +15,25 @@ function toBase64(bytes: Uint8Array) {
 export const runAiSecondOpinion = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((input: { scanId: string }) => {
-    if (!input || typeof input.scanId !== "string" || input.scanId.length < 10) throw new Error("Invalid scan id");
+    if (!input || typeof input.scanId !== "string" || input.scanId.length < 10)
+      throw new Error("Invalid scan id");
     return { scanId: input.scanId };
   })
   .handler(async ({ data, context }) => {
     const { supabase } = context;
-    const { data: scan, error } = await supabase.from("scans").select("*").eq("id", data.scanId).single();
+    const { data: scan, error } = await supabase
+      .from("scans")
+      .select("*")
+      .eq("id", data.scanId)
+      .single();
     if (error || !scan) throw new Error("Scan not found");
     if (scan.ai_status === "done") return scan;
 
     await supabase.from("scans").update({ ai_status: "running", ai_error: null }).eq("id", scan.id);
 
-    const { data: blob, error: dlError } = await supabase.storage.from("xrays").download(scan.image_path);
+    const { data: blob, error: dlError } = await supabase.storage
+      .from("xrays")
+      .download(scan.image_path);
     if (dlError || !blob) {
       const { data: failed } = await supabase
         .from("scans")
@@ -41,7 +48,11 @@ export const runAiSecondOpinion = createServerFn({ method: "POST" })
 
     const { analyzeXrayWithAi, AiAnalysisError } = await import("@/lib/ai/xray-analysis.server");
     try {
-      const ai = await analyzeXrayWithAi(dataUrl, { tbModelProbability: scan.tb_probability });
+      const ai = await analyzeXrayWithAi(dataUrl, {
+        tbModelProbability: scan.tb_probability,
+        prediction: scan.tb_label,
+        modelVersion: scan.model_version,
+      });
       const { data: updated, error: upError } = await supabase
         .from("scans")
         .update({
@@ -62,8 +73,14 @@ export const runAiSecondOpinion = createServerFn({ method: "POST" })
       return updated;
     } catch (err) {
       const message =
-        err instanceof AiAnalysisError ? err.message : err instanceof Error ? err.message : "AI analysis failed.";
-      console.error("AI second opinion failed", err);
+        err instanceof AiAnalysisError
+          ? err.message
+          : err instanceof Error
+            ? err.message
+            : "AI analysis failed.";
+      console.error("AI second opinion failed", {
+        status: err instanceof AiAnalysisError ? err.status : 500,
+      });
       const { data: failed } = await supabase
         .from("scans")
         .update({ ai_status: "failed", ai_error: message })
